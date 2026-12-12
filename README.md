@@ -14,6 +14,7 @@ shell over the serial port.
 - PL011 UART driver (QEMU virt, 0x0900_0000)
 - Simple bump allocator (never frees memory)
 - Uptime from the ARM generic timer
+- MMU enabled (coarse identity map); reading unmapped memory raises a data abort (EC 0x25), tested by the mmutest command
 - Interactive serial shell (help, ping, sysinfo, svc, triggersvc, audit, clear)
 
 ## Placeholders (display-only, not implemented)
@@ -23,12 +24,12 @@ counters: dimmem, intent, mutate, crypto, compositor, interstellar, shield,
 scanshield, ai, predict, apps, gui, sched, yield, netstatus, storage, theme.
 
 There is no real cryptography, no AI model, no network or storage driver,
-no real scheduler, no EL0 user program, and the MMU is not configured.
+no real scheduler, no EL0 user program, and memory isolation between programs does not exist yet.
 
 ## Roadmap
 
 - [ ] Rename placeholder code to match reality
-- [ ] Real MMU: page tables and a test that a forbidden access faults
+- [x] MMU enabled with fault test (next: per-program page tables)
 - [ ] Run a real program in EL0
 - [ ] Timer interrupts and real context switching
 - [ ] Vetted cryptography library instead of placeholders
