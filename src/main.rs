@@ -97,6 +97,92 @@ fn read_char() -> Option<u8> {
     }
 }
 
+// --- Real MMU: identity map with two 1 GiB blocks (level-1 table, 4 KiB granule) ---
+#[repr(C, align(4096))]
+struct PageTable([u64; 512]);
+
+static mut L1_TABLE: PageTable = PageTable([0; 512]);
+
+const DESC_BLOCK: u64 = 0b01;            // block descriptor at level 1
+const DESC_AF: u64 = 1 << 10;            // access flag
+const DESC_SH_OUTER: u64 = 0b10 << 8;
+const DESC_SH_INNER: u64 = 0b11 << 8;
+const DESC_ATTR_DEVICE: u64 = 0 << 2;    // MAIR index 0 = Device-nGnRnE
+const DESC_ATTR_NORMAL: u64 = 1 << 2;    // MAIR index 1 = Normal write-back
+const DESC_PXN: u64 = 1 << 53;
+const DESC_UXN: u64 = 1 << 54;
+
+fn print_hex(v: u64) {
+    print_str("0x");
+    let mut i = 16;
+    while i > 0 {
+        i -= 1;
+        let d = ((v >> (i * 4)) & 0xF) as u8;
+        print_char(if d < 10 { b'0' + d } else { b'a' + d - 10 });
+    }
+}
+
+fn enable_mmu() {
+    unsafe {
+        let table = core::ptr::addr_of_mut!(L1_TABLE);
+        let mut i = 0;
+        while i < 512 {
+            (*table).0[i] = 0;
+            i += 1;
+        }
+        // 0x0000_0000 - 0x3FFF_FFFF : device memory (UART, GIC, virtio...), never executable
+        (*table).0[0] = DESC_BLOCK | DESC_AF | DESC_ATTR_DEVICE | DESC_SH_OUTER | DESC_PXN | DESC_UXN;
+        // 0x4000_0000 - 0x7FFF_FFFF : normal RAM (kernel, heap, stack)
+        (*table).0[1] = 0x4000_0000 | DESC_BLOCK | DESC_AF | DESC_ATTR_NORMAL | DESC_SH_INNER;
+        // everything else stays unmapped (invalid) and faults on access
+
+        let ttbr: u64 = table as usize as u64;
+        let mair: u64 = 0xFF00;
+        let tcr: u64 = 25 | (1 << 8) | (1 << 10) | (3 << 12) | (1 << 23) | (2 << 32);
+        let sctlr_bits: u64 = (1 << 0) | (1 << 2) | (1 << 12); // M, C, I
+
+        core::arch::asm!(
+            "msr mair_el1, {mair}",
+            "msr tcr_el1, {tcr}",
+            "msr ttbr0_el1, {ttbr}",
+            "dsb sy",
+            "tlbi vmalle1",
+            "dsb sy",
+            "isb",
+            "mrs {tmp}, sctlr_el1",
+            "orr {tmp}, {tmp}, {bits}",
+            "msr sctlr_el1, {tmp}",
+            "isb",
+            mair = in(reg) mair,
+            tcr = in(reg) tcr,
+            ttbr = in(reg) ttbr,
+            bits = in(reg) sctlr_bits,
+            tmp = out(reg) _,
+        );
+    }
+}
+
+fn print_mmu_status() {
+    let sctlr: u64;
+    let ttbr0: u64;
+    let tcr: u64;
+    unsafe {
+        core::arch::asm!("mrs {}, sctlr_el1", out(reg) sctlr);
+        core::arch::asm!("mrs {}, ttbr0_el1", out(reg) ttbr0);
+        core::arch::asm!("mrs {}, tcr_el1", out(reg) tcr);
+    }
+    print_str("=== MMU (real registers) ===\n");
+    print_str(" - SCTLR_EL1 = ");
+    print_hex(sctlr);
+    print_str("\n - MMU enabled (SCTLR.M): ");
+    print_str(if (sctlr & 1) != 0 { "YES" } else { "NO" });
+    print_str("\n - TTBR0_EL1 = ");
+    print_hex(ttbr0);
+    print_str("\n - TCR_EL1   = ");
+    print_hex(tcr);
+    print_str("\n - Map: 0x0-0x3fffffff device | 0x40000000-0x7fffffff RAM | rest unmapped\n");
+}
+
 // --- طبقة محاكاة التفاعل العصبي وقراءة النية (2076 Neural Intent Symbiosis) ---
 struct NeuralIntentState {
     symbiosis_status: String,
@@ -378,7 +464,20 @@ pub extern "C" fn handle_sync_exception() {
         unsafe { HARDWARE_SVC_CALLS_COUNT += 1; }
         log_audit("Hardware_SVC_CurrentEL", "INTERCEPTED_SUCCESS");
     } else {
-        print_str("\n[KERNEL PANIC]: Unhandled Synchronous Exception!\n");
+        let far: u64;
+        unsafe { core::arch::asm!("mrs {}, far_el1", out(reg) far); }
+        print_str("\n[KERNEL EXCEPTION] Unhandled synchronous exception\n");
+        print_str(" EC  = ");
+        print_hex(exc_class);
+        print_str("\n ESR = ");
+        print_hex(esr);
+        print_str("\n FAR = ");
+        print_hex(far);
+        print_str("\n");
+        if exc_class == 0x25 {
+            print_str(" Data abort at current EL (access to unmapped or forbidden memory)\n");
+        }
+        print_str(" Halting. Exit QEMU with Ctrl+A then X.\n");
         loop {}
     }
 }
@@ -753,6 +852,10 @@ static ALLOCATOR: SimpleAllocator = SimpleAllocator {
 
 #[no_mangle]
 pub extern "C" fn kernel_main() -> ! {
+    print_str("\n[MMU] Enabling MMU (identity map)...\n");
+    enable_mmu();
+    print_str("[MMU] Enabled, still running.\n");
+    print_mmu_status();
     init_audit();
     init_ipc();
     init_drivers();
@@ -772,7 +875,7 @@ pub extern "C" fn kernel_main() -> ! {
     init_neural_intent();
 
     print_str("\n--- AetherOS 76 Kernel Initialized (educational prototype) ---\n");
-    print_str("Real: boot, UART shell, exception vectors, SVC trap, bump heap, timer. Everything marked [PLACEHOLDER] is display-only. Type 'help'.\n> ");
+    print_str("Real: boot, UART shell, exception vectors, SVC trap, MMU identity map, bump heap, timer. Everything marked [PLACEHOLDER] is display-only. Type 'help'.\n> ");
 
     let mut buffer = String::new();
 
@@ -785,6 +888,8 @@ pub extern "C" fn kernel_main() -> ! {
                     print_str("AetherOS 76 Commands:\n");
                     print_str(" - help: Show this menu\n");
                     print_str(" - ping: Test response\n");
+                    print_str(" - mmu: Show MMU state (real registers)\n");
+                    print_str(" - mmutest: Read unmapped memory; expect a data abort, then halt\n");
                     print_str(" - dimmem / portal: [PLACEHOLDER] display-only values\n");
                     print_str(" - intent / neuralio: [PLACEHOLDER] display-only values\n");
                     print_str(" - mutate / selfpatch: [PLACEHOLDER] increments a demo counter only\n");
@@ -807,6 +912,14 @@ pub extern "C" fn kernel_main() -> ! {
                     print_str(" - audit: Show in-memory event log\n");
                     print_str(" - theme pearl / obsidian / matrix: stores a name only (no visual effect)\n");
                     print_str(" - clear: Clear screen\n");
+                } else if buffer == "mmu" {
+                    print_mmu_status();
+                } else if buffer == "mmutest" {
+                    print_str("[MMU TEST] Reading unmapped address 0x80000000. Expect a data abort, then halt.\n");
+                    let v = unsafe { core::ptr::read_volatile(0x8000_0000 as *const u64) };
+                    print_str("[MMU TEST] FAILED: the read succeeded, value = ");
+                    print_hex(v);
+                    print_str("\n");
                 } else if buffer == "ping" {
                     print_str("pong!\n");
                 } else if buffer == "dimmem" || buffer == "portal" {
@@ -915,7 +1028,7 @@ pub extern "C" fn kernel_main() -> ! {
                 } else if buffer == "sysinfo" {
                     print_str("=== AetherOS 76 System Info ===\n");
                     print_str(" - Architecture: aarch64 (Cortex-A57 Virt)\n");
-                    print_str(" - Real: UART shell, exception vectors, SVC trap, bump allocator, timer uptime\n");
+                    print_str(" - Real: UART shell, exception vectors, SVC trap, MMU identity map, bump allocator, timer uptime\n");
                     let uptime = get_uptime_seconds();
                     let uptime_msg = format!(" - Uptime: {} seconds\n", uptime);
                     print_str(&uptime_msg);
