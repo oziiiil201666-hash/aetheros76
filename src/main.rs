@@ -92,7 +92,7 @@ global_asm!(
     ".align 7", "b .Lhang",
     // Lower EL using AArch64 (EL0 programs)
     ".align 7", "b .Lel0_sync",
-    ".align 7", "b .Lhang",
+    ".align 7", "b .Lel0_irq",
     ".align 7", "b .Lhang",
     ".align 7", "b .Lhang",
     // Lower EL using AArch32 (unsupported)
@@ -123,6 +123,13 @@ global_asm!(
     "SAVE_CTX",
     "mov x0, sp",
     "bl handle_lower_el_sync",
+    "RESTORE_CTX",
+    "eret",
+
+    ".Lel0_irq:",
+    "SAVE_CTX",
+    "mov x0, sp",
+    "bl handle_irq_exception",
     "RESTORE_CTX",
     "eret"
 );
@@ -345,6 +352,62 @@ fn print_mmu_status() {
     print_str("\n - Map: 0x0-0x3fffffff device | 0x40000000-0x47ffffff RAM (kernel, EL1 only) | 0x40400000-0x405fffff user (EL0) | rest unmapped\n");
 }
 
+// --- Timer interrupts: GICv2 + ARM generic physical timer (PPI 14 = INTID 30), 100 Hz ---
+const GICD_BASE: usize = 0x0800_0000;
+const GICC_BASE: usize = 0x0801_0000;
+const TIMER_INTID: u32 = 30;
+
+static mut TIMER_TICKS: u64 = 0;
+static mut TIMER_INTERVAL: u64 = 0;
+static mut IRQ_READY: bool = false;
+
+fn mmio_read32(addr: usize) -> u32 {
+    unsafe { core::ptr::read_volatile(addr as *const u32) }
+}
+
+fn mmio_write32(addr: usize, value: u32) {
+    unsafe { core::ptr::write_volatile(addr as *mut u32, value); }
+}
+
+fn timer_ticks() -> u64 {
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!(TIMER_TICKS)) }
+}
+
+fn irq_ready() -> bool {
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!(IRQ_READY)) }
+}
+
+fn timer_frequency() -> u64 {
+    let freq: u64;
+    unsafe { core::arch::asm!("mrs {}, cntfrq_el0", out(reg) freq); }
+    freq
+}
+
+fn init_timer_irq() -> bool {
+    // the interrupt controller must be a GICv2 (run QEMU with -M virt,gic-version=2)
+    let arch = (mmio_read32(GICD_BASE + 0xFE8) >> 4) & 0xF;
+    if arch != 2 {
+        print_str("[IRQ] GICv2 not found (GIC architecture revision = ");
+        print_hex(arch as u64);
+        print_str("). Start QEMU with -M virt,gic-version=2\n");
+        return false;
+    }
+    mmio_write32(GICD_BASE + 0x000, 1);              // distributor on
+    mmio_write32(GICC_BASE + 0x004, 0xFF);           // accept all priorities
+    mmio_write32(GICC_BASE + 0x000, 1);              // CPU interface on
+    mmio_write32(GICD_BASE + 0x100, 1u32 << TIMER_INTID); // enable the timer interrupt
+
+    let interval = timer_frequency() / 100;          // 10 ms
+    unsafe {
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(TIMER_INTERVAL), interval);
+        core::arch::asm!("msr cntp_tval_el0, {0}", in(reg) interval);
+        core::arch::asm!("msr cntp_ctl_el0, {0}", in(reg) 1u64); // enable, not masked
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(IRQ_READY), true);
+        core::arch::asm!("msr daifclr, #2");         // unmask IRQs
+    }
+    true
+}
+
 // --- EL0 support: trap frame, running user programs ---
 #[repr(C)]
 pub struct TrapFrame {
@@ -394,6 +457,7 @@ fn run_user_program(name: &str, start: *const u8, end: *const u8) {
         core::arch::asm!("dsb ish", "isb");
         print_str("[EL0] Switching to user mode...\n");
         let code = enter_user(USER_BASE, USER_STACK_TOP);
+        core::arch::asm!("msr daifclr, #2"); // exception entry masked IRQs; unmask them again
         print_str("[EL0] Back in the kernel. Return code = ");
         print_hex(code);
         print_str("\n");
@@ -785,8 +849,21 @@ fn simulate_user_space_svc_trigger() {
 }
 
 #[no_mangle]
-pub extern "C" fn handle_irq_exception() {
-    print_str("\n[KERNEL IRQ]: Hardware interrupt caught!\n");
+pub extern "C" fn handle_irq_exception(_frame: *mut TrapFrame) {
+    let iar = mmio_read32(GICC_BASE + 0x0C);
+    let intid = iar & 0x3FF;
+    if intid == TIMER_INTID {
+        unsafe {
+            let t = core::ptr::read_volatile(core::ptr::addr_of!(TIMER_TICKS));
+            core::ptr::write_volatile(core::ptr::addr_of_mut!(TIMER_TICKS), t + 1);
+            let interval = core::ptr::read_volatile(core::ptr::addr_of!(TIMER_INTERVAL));
+            core::arch::asm!("msr cntp_tval_el0, {0}", in(reg) interval);
+        }
+        mmio_write32(GICC_BASE + 0x10, iar);
+    } else if intid < 1020 {
+        mmio_write32(GICC_BASE + 0x10, iar); // unknown interrupt: just acknowledge it
+    }
+    // intid 1023 = spurious interrupt: nothing to do
 }
 
 // --- طبقة تحميل الملفات التنفيذية ELF ومساحة المستخدم ---
@@ -1153,8 +1230,14 @@ pub extern "C" fn kernel_main() -> ! {
     init_dimensional_memory();
     init_neural_intent();
 
+    print_str("[IRQ] Setting up GICv2 and the generic timer (100 Hz)...\n");
+    if init_timer_irq() {
+        print_str("[IRQ] Timer interrupts enabled.\n");
+    } else {
+        print_str("[IRQ] Timer interrupts NOT enabled.\n");
+    }
     print_str("\n--- AetherOS 76 Kernel Initialized (educational prototype) ---\n");
-    print_str("Real: boot, UART shell, full-context exceptions, SVC, MMU, EL0 user programs, bump heap, timer. Everything marked [PLACEHOLDER] is display-only. Type 'help'.\n> ");
+    print_str("Real: boot, UART shell, full-context exceptions, SVC, MMU, EL0 programs, timer interrupts, bump heap. Everything marked [PLACEHOLDER] is display-only. Type 'help'.\n> ");
 
     let mut buffer = String::new();
 
@@ -1168,6 +1251,8 @@ pub extern "C" fn kernel_main() -> ! {
                     print_str(" - help: Show this menu\n");
                     print_str(" - ping: Test response\n");
                     print_str(" - mmu: Show MMU state (real registers)\n");
+                    print_str(" - ticks: Show the real timer interrupt count (100 Hz)\n");
+                    print_str(" - sleep N: Wait N seconds (max 30) driven by timer interrupts\n");
                     print_str(" - runuser hello: Run a real program in EL0 (prints, asks uptime, exits)\n");
                     print_str(" - runuser badmem: EL0 program reads kernel memory; expect it to be killed\n");
                     print_str(" - runuser badptr: EL0 program passes a kernel pointer to a syscall; expect rejection\n");
@@ -1200,6 +1285,24 @@ pub extern "C" fn kernel_main() -> ! {
                     run_builtin_user(1);
                 } else if buffer == "runuser badptr" {
                     run_builtin_user(2);
+                } else if buffer == "ticks" {
+                    print_str("=== Timer interrupts (real) ===\n");
+                    let t_msg = format!(" - Timer frequency (CNTFRQ_EL0): {} Hz\n - Interrupt rate: 100 Hz (every 10 ms)\n - Interrupts counted by the IRQ handler: {}\n - Uptime from the hardware counter: {} s\n", timer_frequency(), timer_ticks(), get_uptime_seconds());
+                    print_str(&t_msg);
+                } else if buffer.starts_with("sleep ") {
+                    if !irq_ready() {
+                        print_str("Timer interrupts are not enabled.\n");
+                    } else {
+                        let mut secs = buffer[6..].parse::<u64>().unwrap_or(1);
+                        if secs > 30 { secs = 30; }
+                        let start = timer_ticks();
+                        let target = start + secs * 100;
+                        while timer_ticks() < target {
+                            unsafe { core::arch::asm!("wfi"); }
+                        }
+                        let s_msg = format!("[SLEEP] woke up after {} timer interrupts (requested {} s)\n", timer_ticks() - start, secs);
+                        print_str(&s_msg);
+                    }
                 } else if buffer == "mmu" {
                     print_mmu_status();
                 } else if buffer == "mmutest" {
