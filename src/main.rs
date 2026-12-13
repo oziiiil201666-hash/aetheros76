@@ -15,64 +15,200 @@ global_asm!(
     "_start:",
     "ldr x0, =_stack_top",
     "mov sp, x0",
-    
-    // تفعيل وحدات الفاصلة العائمة و SIMD (CPACR_EL1.FPEN = 3) لمنع استثناءات FP
+
+    // enable FP/SIMD (CPACR_EL1.FPEN = 3)
     "mov x0, #0x300000",
     "msr cpacr_el1, x0",
-    
-    // إعداد وتثبيت جدول الاستثناءات في مسجل VBAR_EL1
+
+    // install the exception vector table
     "ldr x0, =_vector_table",
     "msr vbar_el1, x0",
-    
+
     "bl kernel_main",
+    "b .Lhang",
+
+    // Trap frame layout (272 bytes): x0-x30 at 0..240, ELR at 248, SPSR at 256, SP_EL0 at 264
+    ".macro SAVE_CTX",
+    "sub sp, sp, #272",
+    "stp x0, x1, [sp, #0]",
+    "stp x2, x3, [sp, #16]",
+    "stp x4, x5, [sp, #32]",
+    "stp x6, x7, [sp, #48]",
+    "stp x8, x9, [sp, #64]",
+    "stp x10, x11, [sp, #80]",
+    "stp x12, x13, [sp, #96]",
+    "stp x14, x15, [sp, #112]",
+    "stp x16, x17, [sp, #128]",
+    "stp x18, x19, [sp, #144]",
+    "stp x20, x21, [sp, #160]",
+    "stp x22, x23, [sp, #176]",
+    "stp x24, x25, [sp, #192]",
+    "stp x26, x27, [sp, #208]",
+    "stp x28, x29, [sp, #224]",
+    "str x30, [sp, #240]",
+    "mrs x21, elr_el1",
+    "mrs x22, spsr_el1",
+    "mrs x23, sp_el0",
+    "stp x21, x22, [sp, #248]",
+    "str x23, [sp, #264]",
+    ".endm",
+
+    ".macro RESTORE_CTX",
+    "ldp x21, x22, [sp, #248]",
+    "ldr x23, [sp, #264]",
+    "msr elr_el1, x21",
+    "msr spsr_el1, x22",
+    "msr sp_el0, x23",
+    "ldp x0, x1, [sp, #0]",
+    "ldp x2, x3, [sp, #16]",
+    "ldp x4, x5, [sp, #32]",
+    "ldp x6, x7, [sp, #48]",
+    "ldp x8, x9, [sp, #64]",
+    "ldp x10, x11, [sp, #80]",
+    "ldp x12, x13, [sp, #96]",
+    "ldp x14, x15, [sp, #112]",
+    "ldp x16, x17, [sp, #128]",
+    "ldp x18, x19, [sp, #144]",
+    "ldp x20, x21, [sp, #160]",
+    "ldp x22, x23, [sp, #176]",
+    "ldp x24, x25, [sp, #192]",
+    "ldp x26, x27, [sp, #208]",
+    "ldp x28, x29, [sp, #224]",
+    "ldr x30, [sp, #240]",
+    "add sp, sp, #272",
+    ".endm",
 
     ".align 11",
     "_vector_table:",
-    
-    // 1. Current EL with SP0
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
+    // Current EL with SP0
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
+    // Current EL with SPx
+    ".align 7", "b .Lel1_sync",
+    ".align 7", "b .Lel1_irq",
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
+    // Lower EL using AArch64 (EL0 programs)
+    ".align 7", "b .Lel0_sync",
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
+    // Lower EL using AArch32 (unsupported)
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
+    ".align 7", "b .Lhang",
 
-    // 2. Current EL with SPx (Synchronous Exception Handler with Context Save)
-    ".align 7",
-    "stp x0, x1, [sp, #-16]!",
-    "stp x2, x3, [sp, #-16]!",
+    ".Lhang:",
+    "wfe",
+    "b .Lhang",
+
+    ".Lel1_sync:",
+    "SAVE_CTX",
+    "mov x0, sp",
     "bl handle_sync_exception",
-    "ldp x2, x3, [sp], #16",
-    "ldp x0, x1, [sp], #16",
+    "RESTORE_CTX",
     "eret",
-    
-    ".align 7",
-    "stp x0, x1, [sp, #-16]!",
+
+    ".Lel1_irq:",
+    "SAVE_CTX",
+    "mov x0, sp",
     "bl handle_irq_exception",
-    "ldp x0, x1, [sp], #16",
+    "RESTORE_CTX",
     "eret",
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
 
-    // 3. Lower EL using AArch64 (EL0 -> EL1 Hardware SVC & Sync Exception Entry)
-    ".align 7",
-    "stp x0, x1, [sp, #-16]!",
-    "stp x2, x3, [sp, #-16]!",
+    ".Lel0_sync:",
+    "SAVE_CTX",
+    "mov x0, sp",
     "bl handle_lower_el_sync",
-    "ldp x2, x3, [sp], #16",
-    "ldp x0, x1, [sp], #16",
+    "RESTORE_CTX",
+    "eret"
+);
+
+// Enter EL0: x0 = entry address, x1 = user stack pointer. Returns the code given to leave_user.
+global_asm!(
+    ".global enter_user",
+    ".global leave_user",
+    "enter_user:",
+    "sub sp, sp, #96",
+    "stp x19, x20, [sp, #0]",
+    "stp x21, x22, [sp, #16]",
+    "stp x23, x24, [sp, #32]",
+    "stp x25, x26, [sp, #48]",
+    "stp x27, x28, [sp, #64]",
+    "stp x29, x30, [sp, #80]",
+    "mov x2, sp",
+    "adrp x3, USER_RETURN_SP",
+    "add x3, x3, :lo12:USER_RETURN_SP",
+    "str x2, [x3]",
+    "msr sp_el0, x1",
+    "msr elr_el1, x0",
+    "msr spsr_el1, xzr",
     "eret",
-    
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
 
-    // 4. Lower EL using AArch32
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
-    ".align 7", "b 0f",
+    // Leave EL0 for good (program exit or fault): x0 = return code
+    "leave_user:",
+    "adrp x3, USER_RETURN_SP",
+    "add x3, x3, :lo12:USER_RETURN_SP",
+    "ldr x2, [x3]",
+    "mov sp, x2",
+    "ldp x19, x20, [sp, #0]",
+    "ldp x21, x22, [sp, #16]",
+    "ldp x23, x24, [sp, #32]",
+    "ldp x25, x26, [sp, #48]",
+    "ldp x27, x28, [sp, #64]",
+    "ldp x29, x30, [sp, #80]",
+    "add sp, sp, #96",
+    "ret"
+);
 
-    "0:",
-    "b 0b"
+// Tiny user programs (position independent). They are copied into the EL0 memory region and run there.
+// Syscall ABI: x8 = number, x0/x1 = arguments, result in x0.  1 = write(ptr, len), 2 = exit(code), 3 = uptime
+global_asm!(
+    ".global user_hello_start",
+    ".global user_hello_end",
+    ".global user_badmem_start",
+    ".global user_badmem_end",
+    ".global user_badptr_start",
+    ".global user_badptr_end",
+
+    "user_hello_start:",
+    "adr x0, .Lhello_msg",
+    "mov x1, #28",
+    "mov x8, #1",
+    "svc #0",
+    "mov x8, #3",
+    "svc #0",
+    "mov x0, #0",
+    "mov x8, #2",
+    "svc #0",
+    "1: b 1b",
+    ".Lhello_msg:",
+    ".ascii \"Hello from EL0 (user mode)!\\n\"",
+    "user_hello_end:",
+
+    // tries to read kernel memory: the MMU must stop it
+    "user_badmem_start:",
+    "mov x0, #0x40000000",
+    "ldr x1, [x0]",
+    "mov x0, #0",
+    "mov x8, #2",
+    "svc #0",
+    "2: b 2b",
+    "user_badmem_end:",
+
+    // passes a kernel address to the write syscall: the kernel must reject it
+    "user_badptr_start:",
+    "mov x0, #0x40000000",
+    "mov x1, #16",
+    "mov x8, #1",
+    "svc #0",
+    "mov x8, #2",
+    "svc #0",
+    "3: b 3b",
+    "user_badptr_end:"
 );
 
 const UART0_DR: *mut u8 = 0x0900_0000 as *mut u8;
@@ -102,6 +238,10 @@ fn read_char() -> Option<u8> {
 struct PageTable([u64; 512]);
 
 static mut L1_TABLE: PageTable = PageTable([0; 512]);
+static mut L2_TABLE: PageTable = PageTable([0; 512]);
+
+#[no_mangle]
+pub static mut USER_RETURN_SP: u64 = 0;
 
 const DESC_BLOCK: u64 = 0b01;            // block descriptor at level 1
 const DESC_AF: u64 = 1 << 10;            // access flag
@@ -111,6 +251,11 @@ const DESC_ATTR_DEVICE: u64 = 0 << 2;    // MAIR index 0 = Device-nGnRnE
 const DESC_ATTR_NORMAL: u64 = 1 << 2;    // MAIR index 1 = Normal write-back
 const DESC_PXN: u64 = 1 << 53;
 const DESC_UXN: u64 = 1 << 54;
+const DESC_AP_EL0: u64 = 1 << 6;         // AP[1] = 1: EL0 may access this page
+
+const USER_BASE: u64 = 0x4040_0000;      // 2 MiB user region
+const USER_END: u64 = 0x4060_0000;
+const USER_STACK_TOP: u64 = 0x405F_FFF0;
 
 fn print_hex(v: u64) {
     print_str("0x");
@@ -132,8 +277,25 @@ fn enable_mmu() {
         }
         // 0x0000_0000 - 0x3FFF_FFFF : device memory (UART, GIC, virtio...), never executable
         (*table).0[0] = DESC_BLOCK | DESC_AF | DESC_ATTR_DEVICE | DESC_SH_OUTER | DESC_PXN | DESC_UXN;
-        // 0x4000_0000 - 0x7FFF_FFFF : normal RAM (kernel, heap, stack)
-        (*table).0[1] = 0x4000_0000 | DESC_BLOCK | DESC_AF | DESC_ATTR_NORMAL | DESC_SH_INNER;
+        // 0x4000_0000 - 0x47FF_FFFF : RAM in 2 MiB blocks (level-2 table).
+        // Kernel blocks: EL1 only, never executable from EL0. Block 2 is the EL0 user region.
+        let l2 = core::ptr::addr_of_mut!(L2_TABLE);
+        let mut k = 0;
+        while k < 512 {
+            (*l2).0[k] = 0;
+            k += 1;
+        }
+        let mut j = 0;
+        while j < 64 {
+            let pa: u64 = 0x4000_0000 + (j as u64) * 0x20_0000;
+            if j == 2 {
+                (*l2).0[j] = pa | DESC_BLOCK | DESC_AF | DESC_ATTR_NORMAL | DESC_SH_INNER | DESC_AP_EL0 | DESC_PXN;
+            } else {
+                (*l2).0[j] = pa | DESC_BLOCK | DESC_AF | DESC_ATTR_NORMAL | DESC_SH_INNER | DESC_UXN;
+            }
+            j += 1;
+        }
+        (*table).0[1] = (l2 as usize as u64) | 0b11; // table descriptor -> level 2
         // everything else stays unmapped (invalid) and faults on access
 
         let ttbr: u64 = table as usize as u64;
@@ -180,7 +342,74 @@ fn print_mmu_status() {
     print_hex(ttbr0);
     print_str("\n - TCR_EL1   = ");
     print_hex(tcr);
-    print_str("\n - Map: 0x0-0x3fffffff device | 0x40000000-0x7fffffff RAM | rest unmapped\n");
+    print_str("\n - Map: 0x0-0x3fffffff device | 0x40000000-0x47ffffff RAM (kernel, EL1 only) | 0x40400000-0x405fffff user (EL0) | rest unmapped\n");
+}
+
+// --- EL0 support: trap frame, running user programs ---
+#[repr(C)]
+pub struct TrapFrame {
+    pub x: [u64; 31],
+    pub elr: u64,
+    pub spsr: u64,
+    pub sp_el0: u64,
+}
+
+#[allow(non_upper_case_globals)]
+extern "C" {
+    fn enter_user(entry: u64, user_sp: u64) -> u64;
+    fn leave_user(code: u64) -> !;
+    static user_hello_start: u8;
+    static user_hello_end: u8;
+    static user_badmem_start: u8;
+    static user_badmem_end: u8;
+    static user_badptr_start: u8;
+    static user_badptr_end: u8;
+}
+
+fn run_user_program(name: &str, start: *const u8, end: *const u8) {
+    let len = (end as usize) - (start as usize);
+    let m = format!("[EL0] Loading '{}' ({} bytes) into user memory at ", name, len);
+    print_str(&m);
+    print_hex(USER_BASE);
+    print_str("\n");
+    unsafe {
+        let mut i = 0;
+        while i < len {
+            core::ptr::write_volatile((USER_BASE as *mut u8).add(i), core::ptr::read_volatile(start.add(i)));
+            i += 1;
+        }
+        // make the freshly written code visible to instruction fetch
+        let last = USER_BASE + len as u64;
+        let mut a = USER_BASE & !63;
+        while a < last {
+            core::arch::asm!("dc cvau, {0}", in(reg) a);
+            a += 64;
+        }
+        core::arch::asm!("dsb ish");
+        let mut a = USER_BASE & !63;
+        while a < last {
+            core::arch::asm!("ic ivau, {0}", in(reg) a);
+            a += 64;
+        }
+        core::arch::asm!("dsb ish", "isb");
+        print_str("[EL0] Switching to user mode...\n");
+        let code = enter_user(USER_BASE, USER_STACK_TOP);
+        print_str("[EL0] Back in the kernel. Return code = ");
+        print_hex(code);
+        print_str("\n");
+    }
+}
+
+fn run_builtin_user(which: u32) {
+    unsafe {
+        if which == 0 {
+            run_user_program("hello", core::ptr::addr_of!(user_hello_start), core::ptr::addr_of!(user_hello_end));
+        } else if which == 1 {
+            run_user_program("badmem", core::ptr::addr_of!(user_badmem_start), core::ptr::addr_of!(user_badmem_end));
+        } else {
+            run_user_program("badptr", core::ptr::addr_of!(user_badptr_start), core::ptr::addr_of!(user_badptr_end));
+        }
+    }
 }
 
 // --- طبقة محاكاة التفاعل العصبي وقراءة النية (2076 Neural Intent Symbiosis) ---
@@ -453,7 +682,7 @@ fn get_neural_status() -> (String, usize, usize, String) {
 static mut HARDWARE_SVC_CALLS_COUNT: usize = 0;
 
 #[no_mangle]
-pub extern "C" fn handle_sync_exception() {
+pub extern "C" fn handle_sync_exception(_frame: *mut TrapFrame) {
     let esr: u64;
     unsafe {
         core::arch::asm!("mrs {}, esr_el1", out(reg) esr);
@@ -483,19 +712,69 @@ pub extern "C" fn handle_sync_exception() {
 }
 
 #[no_mangle]
-pub extern "C" fn handle_lower_el_sync() {
+pub extern "C" fn handle_lower_el_sync(frame: *mut TrapFrame) {
+    let f = unsafe { &mut *frame };
     let esr: u64;
     unsafe {
         core::arch::asm!("mrs {}, esr_el1", out(reg) esr);
     }
     let exc_class = (esr >> 26) & 0x3F;
-    
-    if exc_class == 0x15 { 
+
+    if exc_class == 0x15 {
+        // SVC from EL0: a system call
         unsafe { HARDWARE_SVC_CALLS_COUNT += 1; }
-        log_audit("Hardware_SVC_EL0", "EL0_TO_EL1_TRAPPED_SUCCESS");
+        match f.x[8] {
+            1 => {
+                // write(ptr, len): the buffer must lie completely inside user memory
+                let ptr = f.x[0];
+                let len = f.x[1];
+                let ok = match ptr.checked_add(len) {
+                    Some(end) => ptr >= USER_BASE && end <= USER_END,
+                    None => false,
+                };
+                if ok {
+                    print_str("[EL0 says] ");
+                    let mut i = 0;
+                    while i < len {
+                        let byte = unsafe { core::ptr::read_volatile((ptr + i) as *const u8) };
+                        print_char(byte);
+                        i += 1;
+                    }
+                    f.x[0] = len;
+                } else {
+                    print_str("[SYS_WRITE] rejected: buffer is not inside user memory\n");
+                    f.x[0] = u64::MAX;
+                }
+            }
+            2 => {
+                print_str("[SYS_EXIT] user program exited, code = ");
+                print_hex(f.x[0]);
+                print_str("\n");
+                unsafe { leave_user(f.x[0]) }
+            }
+            3 => {
+                f.x[0] = get_uptime_seconds();
+            }
+            _ => {
+                print_str("[SYSCALL] unknown syscall number\n");
+                f.x[0] = u64::MAX;
+            }
+        }
     } else {
-        print_str("\n[KERNEL PANIC]: Unhandled EL0 Synchronous Exception / Trap!\n");
-        loop {}
+        // any other exception from EL0 (for example touching kernel memory): kill the program
+        let far: u64;
+        unsafe { core::arch::asm!("mrs {}, far_el1", out(reg) far); }
+        print_str("\n[EL0 FAULT] user program caused an exception and was killed\n");
+        print_str(" EC  = ");
+        print_hex(exc_class);
+        print_str("\n ESR = ");
+        print_hex(esr);
+        print_str("\n FAR = ");
+        print_hex(far);
+        print_str("\n ELR = ");
+        print_hex(f.elr);
+        print_str("\n");
+        unsafe { leave_user(1) }
     }
 }
 
@@ -875,7 +1154,7 @@ pub extern "C" fn kernel_main() -> ! {
     init_neural_intent();
 
     print_str("\n--- AetherOS 76 Kernel Initialized (educational prototype) ---\n");
-    print_str("Real: boot, UART shell, exception vectors, SVC trap, MMU identity map, bump heap, timer. Everything marked [PLACEHOLDER] is display-only. Type 'help'.\n> ");
+    print_str("Real: boot, UART shell, full-context exceptions, SVC, MMU, EL0 user programs, bump heap, timer. Everything marked [PLACEHOLDER] is display-only. Type 'help'.\n> ");
 
     let mut buffer = String::new();
 
@@ -889,6 +1168,9 @@ pub extern "C" fn kernel_main() -> ! {
                     print_str(" - help: Show this menu\n");
                     print_str(" - ping: Test response\n");
                     print_str(" - mmu: Show MMU state (real registers)\n");
+                    print_str(" - runuser hello: Run a real program in EL0 (prints, asks uptime, exits)\n");
+                    print_str(" - runuser badmem: EL0 program reads kernel memory; expect it to be killed\n");
+                    print_str(" - runuser badptr: EL0 program passes a kernel pointer to a syscall; expect rejection\n");
                     print_str(" - mmutest: Read unmapped memory; expect a data abort, then halt\n");
                     print_str(" - dimmem / portal: [PLACEHOLDER] display-only values\n");
                     print_str(" - intent / neuralio: [PLACEHOLDER] display-only values\n");
@@ -912,6 +1194,12 @@ pub extern "C" fn kernel_main() -> ! {
                     print_str(" - audit: Show in-memory event log\n");
                     print_str(" - theme pearl / obsidian / matrix: stores a name only (no visual effect)\n");
                     print_str(" - clear: Clear screen\n");
+                } else if buffer == "runuser hello" {
+                    run_builtin_user(0);
+                } else if buffer == "runuser badmem" {
+                    run_builtin_user(1);
+                } else if buffer == "runuser badptr" {
+                    run_builtin_user(2);
                 } else if buffer == "mmu" {
                     print_mmu_status();
                 } else if buffer == "mmutest" {
@@ -1028,7 +1316,7 @@ pub extern "C" fn kernel_main() -> ! {
                 } else if buffer == "sysinfo" {
                     print_str("=== AetherOS 76 System Info ===\n");
                     print_str(" - Architecture: aarch64 (Cortex-A57 Virt)\n");
-                    print_str(" - Real: UART shell, exception vectors, SVC trap, MMU identity map, bump allocator, timer uptime\n");
+                    print_str(" - Real: UART shell, exception vectors (full context save), SVC, MMU, EL0 user programs, bump allocator, timer uptime\n");
                     let uptime = get_uptime_seconds();
                     let uptime_msg = format!(" - Uptime: {} seconds\n", uptime);
                     print_str(&uptime_msg);
