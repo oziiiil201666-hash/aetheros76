@@ -171,6 +171,75 @@ global_asm!(
     "ret"
 );
 
+// Start the scheduler demo: x0 = pointer to the first task's saved TrapFrame.
+// Saves the kernel context like enter_user (leave_user returns to the caller), then restores the frame and erets to EL0.
+global_asm!(
+    ".global enter_sched",
+    "enter_sched:",
+    "sub sp, sp, #96",
+    "stp x19, x20, [sp, #0]",
+    "stp x21, x22, [sp, #16]",
+    "stp x23, x24, [sp, #32]",
+    "stp x25, x26, [sp, #48]",
+    "stp x27, x28, [sp, #64]",
+    "stp x29, x30, [sp, #80]",
+    "mov x2, sp",
+    "adrp x3, USER_RETURN_SP",
+    "add x3, x3, :lo12:USER_RETURN_SP",
+    "str x2, [x3]",
+    "mov x30, x0",
+    "ldp x21, x22, [x30, #248]",
+    "ldr x23, [x30, #264]",
+    "msr elr_el1, x21",
+    "msr spsr_el1, x22",
+    "msr sp_el0, x23",
+    "ldp x0, x1, [x30, #0]",
+    "ldp x2, x3, [x30, #16]",
+    "ldp x4, x5, [x30, #32]",
+    "ldp x6, x7, [x30, #48]",
+    "ldp x8, x9, [x30, #64]",
+    "ldp x10, x11, [x30, #80]",
+    "ldp x12, x13, [x30, #96]",
+    "ldp x14, x15, [x30, #112]",
+    "ldp x16, x17, [x30, #128]",
+    "ldp x18, x19, [x30, #144]",
+    "ldp x20, x21, [x30, #160]",
+    "ldp x22, x23, [x30, #176]",
+    "ldp x24, x25, [x30, #192]",
+    "ldp x26, x27, [x30, #208]",
+    "ldp x28, x29, [x30, #224]",
+    "ldr x30, [x30, #240]",
+    "eret"
+);
+
+// Two endless user programs. They never yield: only the timer interrupt can switch between them.
+global_asm!(
+    ".global user_a_start",
+    ".global user_a_end",
+    ".global user_b_start",
+    ".global user_b_end",
+
+    "user_a_start:",
+    "4: mov x0, #65",
+    "mov x8, #4",
+    "svc #0",
+    "mov x2, #0x30000",
+    "5: sub x2, x2, #1",
+    "cbnz x2, 5b",
+    "b 4b",
+    "user_a_end:",
+
+    "user_b_start:",
+    "6: mov x0, #66",
+    "mov x8, #4",
+    "svc #0",
+    "mov x2, #0x30000",
+    "7: sub x2, x2, #1",
+    "cbnz x2, 7b",
+    "b 6b",
+    "user_b_end:"
+);
+
 // Tiny user programs (position independent). They are copied into the EL0 memory region and run there.
 // Syscall ABI: x8 = number, x0/x1 = arguments, result in x0.  1 = write(ptr, len), 2 = exit(code), 3 = uptime
 global_asm!(
@@ -261,7 +330,9 @@ const DESC_UXN: u64 = 1 << 54;
 const DESC_AP_EL0: u64 = 1 << 6;         // AP[1] = 1: EL0 may access this page
 
 const USER_BASE: u64 = 0x4040_0000;      // 2 MiB user region
-const USER_END: u64 = 0x4060_0000;
+const USER_END: u64 = 0x4080_0000;
+const USER2_BASE: u64 = 0x4060_0000;     // second 2 MiB user region (scheduler demo)
+const USER2_STACK_TOP: u64 = 0x407F_FFF0;
 const USER_STACK_TOP: u64 = 0x405F_FFF0;
 
 fn print_hex(v: u64) {
@@ -295,7 +366,7 @@ fn enable_mmu() {
         let mut j = 0;
         while j < 64 {
             let pa: u64 = 0x4000_0000 + (j as u64) * 0x20_0000;
-            if j == 2 {
+            if j == 2 || j == 3 {
                 (*l2).0[j] = pa | DESC_BLOCK | DESC_AF | DESC_ATTR_NORMAL | DESC_SH_INNER | DESC_AP_EL0 | DESC_PXN;
             } else {
                 (*l2).0[j] = pa | DESC_BLOCK | DESC_AF | DESC_ATTR_NORMAL | DESC_SH_INNER | DESC_UXN;
@@ -349,7 +420,7 @@ fn print_mmu_status() {
     print_hex(ttbr0);
     print_str("\n - TCR_EL1   = ");
     print_hex(tcr);
-    print_str("\n - Map: 0x0-0x3fffffff device | 0x40000000-0x47ffffff RAM (kernel, EL1 only) | 0x40400000-0x405fffff user (EL0) | rest unmapped\n");
+    print_str("\n - Map: 0x0-0x3fffffff device | 0x40000000-0x47ffffff RAM (kernel, EL1 only) | 0x40400000-0x407fffff user (EL0, two 2MiB regions) | rest unmapped\n");
 }
 
 // --- Timer interrupts: GICv2 + ARM generic physical timer (PPI 14 = INTID 30), 100 Hz ---
@@ -400,7 +471,9 @@ fn init_timer_irq() -> bool {
     let interval = timer_frequency() / 100;          // 10 ms
     unsafe {
         core::ptr::write_volatile(core::ptr::addr_of_mut!(TIMER_INTERVAL), interval);
-        core::arch::asm!("msr cntp_tval_el0, {0}", in(reg) interval);
+        let now: u64;
+        core::arch::asm!("mrs {}, cntpct_el0", out(reg) now);
+        core::arch::asm!("msr cntp_cval_el0, {0}", in(reg) now + interval);
         core::arch::asm!("msr cntp_ctl_el0, {0}", in(reg) 1u64); // enable, not masked
         core::ptr::write_volatile(core::ptr::addr_of_mut!(IRQ_READY), true);
         core::arch::asm!("msr daifclr, #2");         // unmask IRQs
@@ -408,8 +481,92 @@ fn init_timer_irq() -> bool {
     true
 }
 
+// --- Preemptive scheduling demo: two EL0 programs, switched by the timer interrupt ---
+const EMPTY_FRAME: TrapFrame = TrapFrame { x: [0; 31], elr: 0, spsr: 0, sp_el0: 0 };
+static mut SCHED_CTX: [TrapFrame; 2] = [EMPTY_FRAME, EMPTY_FRAME];
+static mut SCHED_ACTIVE: bool = false;
+static mut SCHED_CURRENT: usize = 0;
+static mut SCHED_SWITCHES: u64 = 0;
+static mut SCHED_STOP_TICK: u64 = 0;
+
+// Called from the timer interrupt. If a user program was interrupted, save its registers
+// and put the other program's registers in the trap frame: the eret then resumes the other one.
+unsafe fn sched_on_tick(frame: *mut TrapFrame) {
+    if !core::ptr::read_volatile(core::ptr::addr_of!(SCHED_ACTIVE)) {
+        return;
+    }
+    if ((*frame).spsr & 0xF) != 0 {
+        return; // interrupted kernel code (EL1), not a user program
+    }
+    if timer_ticks() >= core::ptr::read_volatile(core::ptr::addr_of!(SCHED_STOP_TICK)) {
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(SCHED_ACTIVE), false);
+        let sw = core::ptr::read_volatile(core::ptr::addr_of!(SCHED_SWITCHES));
+        let m = format!("\n[SCHED] Stopping. Context switches done by the timer interrupt: {}\n", sw);
+        print_str(&m);
+        leave_user(0);
+    }
+    let ctx = core::ptr::addr_of_mut!(SCHED_CTX);
+    let cur = core::ptr::read_volatile(core::ptr::addr_of!(SCHED_CURRENT));
+    (*ctx)[cur] = *frame;
+    let next = 1 - cur;
+    *frame = (*ctx)[next];
+    core::ptr::write_volatile(core::ptr::addr_of_mut!(SCHED_CURRENT), next);
+    let sw = core::ptr::read_volatile(core::ptr::addr_of!(SCHED_SWITCHES));
+    core::ptr::write_volatile(core::ptr::addr_of_mut!(SCHED_SWITCHES), sw + 1);
+}
+
+fn load_user_blob(dest: u64, start: *const u8, end: *const u8) {
+    let len = (end as usize) - (start as usize);
+    unsafe {
+        let mut i = 0;
+        while i < len {
+            core::ptr::write_volatile((dest as *mut u8).add(i), core::ptr::read_volatile(start.add(i)));
+            i += 1;
+        }
+        let last = dest + len as u64;
+        let mut a = dest & !63;
+        while a < last {
+            core::arch::asm!("dc cvau, {0}", in(reg) a);
+            a += 64;
+        }
+        core::arch::asm!("dsb ish");
+        let mut a = dest & !63;
+        while a < last {
+            core::arch::asm!("ic ivau, {0}", in(reg) a);
+            a += 64;
+        }
+        core::arch::asm!("dsb ish", "isb");
+    }
+}
+
+fn run_scheduler_demo() {
+    if !irq_ready() {
+        print_str("Timer interrupts are not enabled.\n");
+        return;
+    }
+    unsafe {
+        load_user_blob(USER_BASE, core::ptr::addr_of!(user_a_start), core::ptr::addr_of!(user_a_end));
+        load_user_blob(USER2_BASE, core::ptr::addr_of!(user_b_start), core::ptr::addr_of!(user_b_end));
+        let ctx = core::ptr::addr_of_mut!(SCHED_CTX);
+        (*ctx)[0] = TrapFrame { x: [0; 31], elr: USER_BASE, spsr: 0, sp_el0: USER_STACK_TOP };
+        (*ctx)[1] = TrapFrame { x: [0; 31], elr: USER2_BASE, spsr: 0, sp_el0: USER2_STACK_TOP };
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(SCHED_CURRENT), 0);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(SCHED_SWITCHES), 0);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(SCHED_STOP_TICK), timer_ticks() + 300);
+        print_str("[SCHED] Starting programs A and B in user mode for about 3 seconds.\n");
+        print_str("[SCHED] Neither program ever yields; the timer interrupt switches them.\n");
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(SCHED_ACTIVE), true);
+        let code = enter_sched(core::ptr::addr_of!((*ctx)[0]));
+        core::arch::asm!("msr daifclr, #2"); // exception entry masked IRQs; unmask them again
+        print_str("[SCHED] Back in the kernel. Return code = ");
+        print_hex(code);
+        print_str("\n");
+    }
+}
+
 // --- EL0 support: trap frame, running user programs ---
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct TrapFrame {
     pub x: [u64; 31],
     pub elr: u64,
@@ -421,12 +578,17 @@ pub struct TrapFrame {
 extern "C" {
     fn enter_user(entry: u64, user_sp: u64) -> u64;
     fn leave_user(code: u64) -> !;
+    fn enter_sched(frame: *const TrapFrame) -> u64;
     static user_hello_start: u8;
     static user_hello_end: u8;
     static user_badmem_start: u8;
     static user_badmem_end: u8;
     static user_badptr_start: u8;
     static user_badptr_end: u8;
+    static user_a_start: u8;
+    static user_a_end: u8;
+    static user_b_start: u8;
+    static user_b_end: u8;
 }
 
 fn run_user_program(name: &str, start: *const u8, end: *const u8) {
@@ -819,6 +981,10 @@ pub extern "C" fn handle_lower_el_sync(frame: *mut TrapFrame) {
             3 => {
                 f.x[0] = get_uptime_seconds();
             }
+            4 => {
+                // putchar(c)
+                print_char(f.x[0] as u8);
+            }
             _ => {
                 print_str("[SYSCALL] unknown syscall number\n");
                 f.x[0] = u64::MAX;
@@ -849,17 +1015,21 @@ fn simulate_user_space_svc_trigger() {
 }
 
 #[no_mangle]
-pub extern "C" fn handle_irq_exception(_frame: *mut TrapFrame) {
+pub extern "C" fn handle_irq_exception(frame: *mut TrapFrame) {
     let iar = mmio_read32(GICC_BASE + 0x0C);
     let intid = iar & 0x3FF;
     if intid == TIMER_INTID {
         unsafe {
             let t = core::ptr::read_volatile(core::ptr::addr_of!(TIMER_TICKS));
             core::ptr::write_volatile(core::ptr::addr_of_mut!(TIMER_TICKS), t + 1);
+            // next deadline = previous deadline + 10 ms, so the rate does not drift
             let interval = core::ptr::read_volatile(core::ptr::addr_of!(TIMER_INTERVAL));
-            core::arch::asm!("msr cntp_tval_el0, {0}", in(reg) interval);
+            let cval: u64;
+            core::arch::asm!("mrs {}, cntp_cval_el0", out(reg) cval);
+            core::arch::asm!("msr cntp_cval_el0, {0}", in(reg) cval + interval);
         }
         mmio_write32(GICC_BASE + 0x10, iar);
+        unsafe { sched_on_tick(frame); }
     } else if intid < 1020 {
         mmio_write32(GICC_BASE + 0x10, iar); // unknown interrupt: just acknowledge it
     }
@@ -1237,7 +1407,7 @@ pub extern "C" fn kernel_main() -> ! {
         print_str("[IRQ] Timer interrupts NOT enabled.\n");
     }
     print_str("\n--- AetherOS 76 Kernel Initialized (educational prototype) ---\n");
-    print_str("Real: boot, UART shell, full-context exceptions, SVC, MMU, EL0 programs, timer interrupts, bump heap. Everything marked [PLACEHOLDER] is display-only. Type 'help'.\n> ");
+    print_str("Real: boot, UART shell, full-context exceptions, SVC, MMU, EL0 programs, timer interrupts, preemptive scheduling demo, bump heap. Everything marked [PLACEHOLDER] is display-only. Type 'help'.\n> ");
 
     let mut buffer = String::new();
 
@@ -1252,6 +1422,7 @@ pub extern "C" fn kernel_main() -> ! {
                     print_str(" - ping: Test response\n");
                     print_str(" - mmu: Show MMU state (real registers)\n");
                     print_str(" - ticks: Show the real timer interrupt count (100 Hz)\n");
+                    print_str(" - schedtest: Run two EL0 programs (A and B) switched by the timer for 3 s\n");
                     print_str(" - sleep N: Wait N seconds (max 30) driven by timer interrupts\n");
                     print_str(" - runuser hello: Run a real program in EL0 (prints, asks uptime, exits)\n");
                     print_str(" - runuser badmem: EL0 program reads kernel memory; expect it to be killed\n");
@@ -1285,6 +1456,8 @@ pub extern "C" fn kernel_main() -> ! {
                     run_builtin_user(1);
                 } else if buffer == "runuser badptr" {
                     run_builtin_user(2);
+                } else if buffer == "schedtest" {
+                    run_scheduler_demo();
                 } else if buffer == "ticks" {
                     print_str("=== Timer interrupts (real) ===\n");
                     let t_msg = format!(" - Timer frequency (CNTFRQ_EL0): {} Hz\n - Interrupt rate: 100 Hz (every 10 ms)\n - Interrupts counted by the IRQ handler: {}\n - Uptime from the hardware counter: {} s\n", timer_frequency(), timer_ticks(), get_uptime_seconds());
