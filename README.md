@@ -15,6 +15,7 @@ shell over the serial port.
 - Simple bump allocator (never frees memory)
 - Uptime from the ARM generic timer
 - MMU enabled (coarse identity map); reading unmapped memory raises a data abort (EC 0x25), tested by the mmutest command
+- Timer interrupts (GICv2 + ARM generic timer, ~100 Hz) with an interrupt-driven sleep command
 - Real EL0 user programs (runuser hello, badmem, badptr) with write/exit/uptime syscalls; kernel memory is not accessible from EL0 and syscall pointers are validated
 - Interactive serial shell (help, ping, sysinfo, svc, triggersvc, audit, clear)
 
