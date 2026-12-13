@@ -638,255 +638,255 @@ fn run_builtin_user(which: u32) {
     }
 }
 
-// --- طبقة محاكاة التفاعل العصبي وقراءة النية (2076 Neural Intent Symbiosis) ---
-struct NeuralIntentState {
-    symbiosis_status: String,
-    intent_synchronization_rate: usize,
-    predicted_thought_stream: String,
-    synaptic_nodes_active: usize,
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
+struct PlaceholderIntentState {
+    fake_state: String,
+    fake_rate: usize,
+    fake_text: String,
+    fake_count: usize,
 }
 
-static mut NEURAL_INTENT: Option<NeuralIntentState> = None;
+static mut PLACEHOLDER_INTENT: Option<PlaceholderIntentState> = None;
 
-fn init_neural_intent() {
+fn init_placeholder_intent() {
     unsafe {
-        NEURAL_INTENT = Some(NeuralIntentState {
-            symbiosis_status: "placeholder".to_string(),
-            intent_synchronization_rate: 0,
-            predicted_thought_stream: "placeholder".to_string(),
-            synaptic_nodes_active: 0,
+        PLACEHOLDER_INTENT = Some(PlaceholderIntentState {
+            fake_state: "placeholder".to_string(),
+            fake_rate: 0,
+            fake_text: "placeholder".to_string(),
+            fake_count: 0,
         });
     }
-    log_audit("Neural_Intent", "PLACEHOLDER_INIT");
+    log_audit("Placeholder_Intent", "PLACEHOLDER_INIT");
 }
 
-fn get_neural_intent_status() -> (String, usize, String, usize) {
+fn get_placeholder_intent() -> (String, usize, String, usize) {
     unsafe {
-        if let Some(ref ni) = NEURAL_INTENT {
-            (ni.symbiosis_status.clone(), ni.intent_synchronization_rate, ni.predicted_thought_stream.clone(), ni.synaptic_nodes_active)
+        if let Some(ref ni) = PLACEHOLDER_INTENT {
+            (ni.fake_state.clone(), ni.fake_rate, ni.fake_text.clone(), ni.fake_count)
         } else {
             ("Uninitialized".to_string(), 0, "None".to_string(), 0)
         }
     }
 }
 
-// --- طبقة إدارة الذاكرة البعدية والفضائية (2076 Dimensional Memory Management) ---
-struct DimensionalMemoryState {
-    dimension_layer: String,
-    active_portals: usize,
-    shadow_sandboxes: usize,
-    dimensional_entropy: String,
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
+struct PlaceholderMemoryState {
+    fake_label: String,
+    demo_counter: usize,
+    fake_count: usize,
+    fake_text: String,
 }
 
-static mut DIMENSIONAL_MEMORY: Option<DimensionalMemoryState> = None;
+static mut PLACEHOLDER_MEMORY: Option<PlaceholderMemoryState> = None;
 
-fn init_dimensional_memory() {
+fn init_placeholder_memory() {
     unsafe {
-        DIMENSIONAL_MEMORY = Some(DimensionalMemoryState {
-            dimension_layer: "placeholder".to_string(),
-            active_portals: 0,
-            shadow_sandboxes: 0,
-            dimensional_entropy: "placeholder".to_string(),
+        PLACEHOLDER_MEMORY = Some(PlaceholderMemoryState {
+            fake_label: "placeholder".to_string(),
+            demo_counter: 0,
+            fake_count: 0,
+            fake_text: "placeholder".to_string(),
         });
     }
-    log_audit("Dimensional_Memory", "PLACEHOLDER_INIT");
+    log_audit("Placeholder_Memory", "PLACEHOLDER_INIT");
 }
 
-fn shift_dimensional_memory() -> (String, usize, usize, String) {
+fn bump_placeholder_memory() -> (String, usize, usize, String) {
     unsafe {
-        if let Some(ref mut dm) = DIMENSIONAL_MEMORY {
-            dm.active_portals += 1;
-            return (dm.dimension_layer.clone(), dm.active_portals, dm.shadow_sandboxes, dm.dimensional_entropy.clone());
+        if let Some(ref mut dm) = PLACEHOLDER_MEMORY {
+            dm.demo_counter += 1;
+            return (dm.fake_label.clone(), dm.demo_counter, dm.fake_count, dm.fake_text.clone());
         }
     }
     ("Inactive".to_string(), 0, 0, "Unknown".to_string())
 }
 
-// --- طبقة التشفير المتشابك كمّياً (2076 Quantum Entanglement Cryptography) ---
-struct QuantumCryptoState {
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
+struct PlaceholderCryptoState {
     crypto_protocol: String,
-    entanglement_key_hash: String,
-    security_entropy_bits: usize,
-    active_tunnels: usize,
+    fake_key_hash: String,
+    fake_bits: usize,
+    fake_count: usize,
 }
 
-static mut QUANTUM_CRYPTO: Option<QuantumCryptoState> = None;
+static mut PLACEHOLDER_CRYPTO: Option<PlaceholderCryptoState> = None;
 
-fn init_quantum_crypto() {
+fn init_placeholder_crypto() {
     unsafe {
-        QUANTUM_CRYPTO = Some(QuantumCryptoState {
+        PLACEHOLDER_CRYPTO = Some(PlaceholderCryptoState {
             crypto_protocol: "NONE (no real cryptography)".to_string(),
-            entanglement_key_hash: "0x7F9A2B4C88E1093A (fake constant)".to_string(),
-            security_entropy_bits: 0,
-            active_tunnels: 0,
+            fake_key_hash: "0x7F9A2B4C88E1093A (fake constant)".to_string(),
+            fake_bits: 0,
+            fake_count: 0,
         });
     }
-    log_audit("Quantum_Crypto", "PLACEHOLDER_INIT");
+    log_audit("Placeholder_Crypto", "PLACEHOLDER_INIT");
 }
 
-fn get_quantum_crypto_status() -> (String, String, usize, usize) {
+fn get_placeholder_crypto() -> (String, String, usize, usize) {
     unsafe {
-        if let Some(ref qc) = QUANTUM_CRYPTO {
-            (qc.crypto_protocol.clone(), qc.entanglement_key_hash.clone(), qc.security_entropy_bits, qc.active_tunnels)
+        if let Some(ref qc) = PLACEHOLDER_CRYPTO {
+            (qc.crypto_protocol.clone(), qc.fake_key_hash.clone(), qc.fake_bits, qc.fake_count)
         } else {
             ("Uninitialized".to_string(), "None".to_string(), 0, 0)
         }
     }
 }
 
-// --- طبقة التصحيح والتوليد الذاتي للنواة (2076 Self-Patching JIT Engine) ---
-struct SelfPatchingEngineState {
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
+struct PlaceholderPatchState {
     engine_name: String,
-    patches_applied: usize,
+    demo_counter: usize,
     mutation_stability: String,
     autonomous_status: String,
 }
 
-static mut SELF_PATCH_ENGINE: Option<SelfPatchingEngineState> = None;
+static mut PLACEHOLDER_PATCH: Option<PlaceholderPatchState> = None;
 
-fn init_self_patch_engine() {
+fn init_placeholder_patch() {
     unsafe {
-        SELF_PATCH_ENGINE = Some(SelfPatchingEngineState {
+        PLACEHOLDER_PATCH = Some(PlaceholderPatchState {
             engine_name: "placeholder (no JIT)".to_string(),
-            patches_applied: 0,
+            demo_counter: 0,
             mutation_stability: "n/a".to_string(),
             autonomous_status: "counter only".to_string(),
         });
     }
-    log_audit("Self_Patch_Engine", "PLACEHOLDER_INIT");
+    log_audit("Placeholder_Patch", "PLACEHOLDER_INIT");
 }
 
-fn trigger_kernel_mutation() -> (String, usize, String, String) {
+fn bump_placeholder_patch() -> (String, usize, String, String) {
     unsafe {
-        if let Some(ref mut spe) = SELF_PATCH_ENGINE {
-            spe.patches_applied += 1;
-            return (spe.engine_name.clone(), spe.patches_applied, spe.mutation_stability.clone(), spe.autonomous_status.clone());
+        if let Some(ref mut spe) = PLACEHOLDER_PATCH {
+            spe.demo_counter += 1;
+            return (spe.engine_name.clone(), spe.demo_counter, spe.mutation_stability.clone(), spe.autonomous_status.clone());
         }
     }
     ("Inactive".to_string(), 0, "0%".to_string(), "Down".to_string())
 }
 
-// --- طبقة مركّب الواجهات البصرية العصبية (2076 Direct Neural Compositor) ---
-struct NeuralCompositorState {
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
+struct PlaceholderCompositorState {
     compositor_name: String,
     spatial_refresh_hz: usize,
-    active_neural_windows: usize,
-    holographic_mode: String,
+    fake_count: usize,
+    fake_mode: String,
 }
 
-static mut NEURAL_COMPOSITOR: Option<NeuralCompositorState> = None;
+static mut PLACEHOLDER_COMPOSITOR: Option<PlaceholderCompositorState> = None;
 
-fn init_neural_compositor() {
+fn init_placeholder_compositor() {
     unsafe {
-        NEURAL_COMPOSITOR = Some(NeuralCompositorState {
+        PLACEHOLDER_COMPOSITOR = Some(PlaceholderCompositorState {
             compositor_name: "placeholder".to_string(),
             spatial_refresh_hz: 0,
-            active_neural_windows: 0,
-            holographic_mode: "none".to_string(),
+            fake_count: 0,
+            fake_mode: "none".to_string(),
         });
     }
-    log_audit("Neural_Compositor", "PLACEHOLDER_INIT");
+    log_audit("Placeholder_Compositor", "PLACEHOLDER_INIT");
 }
 
-fn get_neural_compositor_status() -> (String, usize, usize, String) {
+fn get_placeholder_compositor() -> (String, usize, usize, String) {
     unsafe {
-        if let Some(ref comp) = NEURAL_COMPOSITOR {
-            (comp.compositor_name.clone(), comp.spatial_refresh_hz, comp.active_neural_windows, comp.holographic_mode.clone())
+        if let Some(ref comp) = PLACEHOLDER_COMPOSITOR {
+            (comp.compositor_name.clone(), comp.spatial_refresh_hz, comp.fake_count, comp.fake_mode.clone())
         } else {
             ("Uninitialized".to_string(), 0, 0, "Down".to_string())
         }
     }
 }
 
-// --- طبقة مكدس الشبكات الفضائي والكمّي (2076 Inter-Stellar Zero-Copy Net) ---
-struct InterStellarNetState {
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
+struct PlaceholderNetState {
     channel_name: String,
     signal_latency_ns: usize,
-    entangled_nodes: usize,
-    quantum_bandwidth_tbps: usize,
+    fake_count: usize,
+    fake_bandwidth: usize,
 }
 
-static mut INTERSTELLAR_NET: Option<InterStellarNetState> = None;
+static mut PLACEHOLDER_NET: Option<PlaceholderNetState> = None;
 
-fn init_interstellar_net() {
+fn init_placeholder_net() {
     unsafe {
-        INTERSTELLAR_NET = Some(InterStellarNetState {
+        PLACEHOLDER_NET = Some(PlaceholderNetState {
             channel_name: "placeholder (no network)".to_string(),
             signal_latency_ns: 0,
-            entangled_nodes: 0,
-            quantum_bandwidth_tbps: 0,
+            fake_count: 0,
+            fake_bandwidth: 0,
         });
     }
-    log_audit("InterStellar_Net", "PLACEHOLDER_INIT");
+    log_audit("Placeholder_Net", "PLACEHOLDER_INIT");
 }
 
-fn get_interstellar_status() -> (String, usize, usize, usize) {
+fn get_placeholder_net() -> (String, usize, usize, usize) {
     unsafe {
-        if let Some(ref net) = INTERSTELLAR_NET {
-            (net.channel_name.clone(), net.signal_latency_ns, net.entangled_nodes, net.quantum_bandwidth_tbps)
+        if let Some(ref net) = PLACEHOLDER_NET {
+            (net.channel_name.clone(), net.signal_latency_ns, net.fake_count, net.fake_bandwidth)
         } else {
             ("Uninitialized".to_string(), 0, 0, 0)
         }
     }
 }
 
-// --- طبقة درع أثير الكمّي المتكيف ذاتياً (2076 Quantum Aether Shield) ---
-struct QuantumShieldState {
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
+struct PlaceholderShieldState {
     shield_name: String,
     threat_level: String,
-    mitigated_attacks: usize,
-    entanglement_sync: bool,
+    demo_counter: usize,
+    fake_flag: bool,
 }
 
-static mut QUANTUM_SHIELD: Option<QuantumShieldState> = None;
+static mut PLACEHOLDER_SHIELD: Option<PlaceholderShieldState> = None;
 
-fn init_quantum_shield() {
+fn init_placeholder_shield() {
     unsafe {
-        QUANTUM_SHIELD = Some(QuantumShieldState {
+        PLACEHOLDER_SHIELD = Some(PlaceholderShieldState {
             shield_name: "placeholder (no shield)".to_string(),
             threat_level: "n/a".to_string(),
-            mitigated_attacks: 0,
-            entanglement_sync: false,
+            demo_counter: 0,
+            fake_flag: false,
         });
     }
-    log_audit("Quantum_Shield", "PLACEHOLDER_INIT");
+    log_audit("Placeholder_Shield", "PLACEHOLDER_INIT");
 }
 
-fn trigger_shield_scan() -> (String, String, usize, bool) {
+fn bump_placeholder_shield() -> (String, String, usize, bool) {
     unsafe {
-        if let Some(ref mut shield) = QUANTUM_SHIELD {
-            shield.mitigated_attacks += 1;
-            return (shield.shield_name.clone(), shield.threat_level.clone(), shield.mitigated_attacks, shield.entanglement_sync);
+        if let Some(ref mut shield) = PLACEHOLDER_SHIELD {
+            shield.demo_counter += 1;
+            return (shield.shield_name.clone(), shield.threat_level.clone(), shield.demo_counter, shield.fake_flag);
         }
     }
     ("Inactive".to_string(), "Unknown".to_string(), 0, false)
 }
 
-// --- طبقة الذكاء الاصطناعي السيادي في النواة (2076 Neural Coprocessor Engine) ---
-struct NeuralCoprocessorState {
-    neural_model_version: String,
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
+struct PlaceholderAiState {
+    fake_model: String,
     prediction_accuracy_percent: usize,
     inferences_processed: usize,
-    adaptive_shield_status: String,
+    fake_text: String,
 }
 
-static mut NEURAL_COPPROCESSOR: Option<NeuralCoprocessorState> = None;
+static mut PLACEHOLDER_AI: Option<PlaceholderAiState> = None;
 
-fn init_neural_coprocessor() {
+fn init_placeholder_ai() {
     unsafe {
-        NEURAL_COPPROCESSOR = Some(NeuralCoprocessorState {
-            neural_model_version: "none".to_string(),
+        PLACEHOLDER_AI = Some(PlaceholderAiState {
+            fake_model: "none".to_string(),
             prediction_accuracy_percent: 0,
             inferences_processed: 0,
-            adaptive_shield_status: "none".to_string(),
+            fake_text: "none".to_string(),
         });
     }
-    log_audit("Neural_Coprocessor", "PLACEHOLDER_INIT");
+    log_audit("Placeholder_Ai", "PLACEHOLDER_INIT");
 }
 
-fn run_neural_inference(input_metric: usize) -> usize {
+fn placeholder_formula(input_metric: usize) -> usize {
     unsafe {
-        if let Some(ref mut nc) = NEURAL_COPPROCESSOR {
+        if let Some(ref mut nc) = PLACEHOLDER_AI {
             nc.inferences_processed += 1;
             return (input_metric * 7 + 42) % 100;
         }
@@ -894,10 +894,10 @@ fn run_neural_inference(input_metric: usize) -> usize {
     0
 }
 
-fn get_neural_status() -> (String, usize, usize, String) {
+fn get_placeholder_ai() -> (String, usize, usize, String) {
     unsafe {
-        if let Some(ref nc) = NEURAL_COPPROCESSOR {
-            (nc.neural_model_version.clone(), nc.prediction_accuracy_percent, nc.inferences_processed, nc.adaptive_shield_status.clone())
+        if let Some(ref nc) = PLACEHOLDER_AI {
+            (nc.fake_model.clone(), nc.prediction_accuracy_percent, nc.inferences_processed, nc.fake_text.clone())
         } else {
             ("Uninitialized".to_string(), 0, 0, "Down".to_string())
         }
@@ -1112,7 +1112,7 @@ fn check_memory_permission(pid: usize, target_addr: usize) -> bool {
     false
 }
 
-// --- محرك الواجهات الرسومية (Quantum Framebuffer GUI Manager) ---
+// --- PLACEHOLDER: display-only, not a real feature (see README) ---
 struct FramebufferGUI {
     width: usize,
     height: usize,
@@ -1318,8 +1318,8 @@ fn get_ipc_messages() -> Vec<(String, String, String)> {
     list
 }
 
-// --- Quantum Pearl UI Theme ---
-static mut CURRENT_THEME: &str = "Quantum Pearl (Default)";
+// --- Pearl UI Theme ---
+static mut CURRENT_THEME: &str = "Pearl (Default)";
 
 fn set_system_theme(theme: &'static str) {
     unsafe { CURRENT_THEME = theme; }
@@ -1391,14 +1391,14 @@ pub extern "C" fn kernel_main() -> ! {
     init_gui_engine();
     init_scheduler();
     init_elf_loader();
-    init_neural_coprocessor();
-    init_quantum_shield();
-    init_interstellar_net();
-    init_neural_compositor();
-    init_self_patch_engine();
-    init_quantum_crypto();
-    init_dimensional_memory();
-    init_neural_intent();
+    init_placeholder_ai();
+    init_placeholder_shield();
+    init_placeholder_net();
+    init_placeholder_compositor();
+    init_placeholder_patch();
+    init_placeholder_crypto();
+    init_placeholder_memory();
+    init_placeholder_intent();
 
     print_str("[IRQ] Setting up GICv2 and the generic timer (100 Hz)...\n");
     if init_timer_irq() {
@@ -1487,48 +1487,48 @@ pub extern "C" fn kernel_main() -> ! {
                 } else if buffer == "ping" {
                     print_str("pong!\n");
                 } else if buffer == "dimmem" || buffer == "portal" {
-                    print_str("=== [PLACEHOLDER] Dimensional Memory (display-only) ===\n");
-                    let (layer, portals, sandboxes, entropy) = shift_dimensional_memory();
-                    let d_msg = format!(" - Sub-Space Layer: {}\n - Active Dimensional Portals: {}\n - Shadow Sandboxes: {}\n - Dimensional Entropy: {}\n", layer, portals, sandboxes, entropy);
+                    print_str("=== [PLACEHOLDER] Memory (display-only) ===\n");
+                    let (layer, portals, sandboxes, entropy) = bump_placeholder_memory();
+                    let d_msg = format!(" - Label: {}\n - Demo counter: {}\n - Value: {}\n - Text: {}\n", layer, portals, sandboxes, entropy);
                     print_str(&d_msg);
                 } else if buffer == "intent" || buffer == "neuralio" {
-                    print_str("=== [PLACEHOLDER] Neural Intent (display-only) ===\n");
-                    let (status, rate, thought, nodes) = get_neural_intent_status();
+                    print_str("=== [PLACEHOLDER] Intent (display-only) ===\n");
+                    let (status, rate, thought, nodes) = get_placeholder_intent();
                     let i_msg = format!(" - State: {}\n - Value: {}%\n - Text: {}\n - Value: {}\n", status, rate, thought, nodes);
                     print_str(&i_msg);
                 } else if buffer == "mutate" || buffer == "selfpatch" {
                     print_str("=== [PLACEHOLDER] Self-Patching Engine (demo counter only) ===\n");
-                    let (name, patches, stab, status) = trigger_kernel_mutation();
+                    let (name, patches, stab, status) = bump_placeholder_patch();
                     let m_msg = format!(" - Name: {}\n - Demo counter: {}\n - Stability: {}\n - Status: {}\n", name, patches, stab, status);
                     print_str(&m_msg);
                 } else if buffer == "crypto" || buffer == "entangled" {
                     print_str("=== [PLACEHOLDER] Cryptography (NO real encryption) ===\n");
-                    let (proto, hash_key, entropy, tunnels) = get_quantum_crypto_status();
+                    let (proto, hash_key, entropy, tunnels) = get_placeholder_crypto();
                     let c_msg = format!(" - Protocol: {}\n - Fake constant: {}\n - Value: {}\n - Value: {}\n", proto, hash_key, entropy, tunnels);
                     print_str(&c_msg);
                 } else if buffer == "compositor" || buffer == "neuralui" {
                     print_str("=== [PLACEHOLDER] Compositor (display-only) ===\n");
-                    let (name, hz, wins, mode) = get_neural_compositor_status();
+                    let (name, hz, wins, mode) = get_placeholder_compositor();
                     let comp_msg = format!(" - Name: {}\n - Value: {} Hz\n - Value: {}\n - Mode: {}\n", name, hz, wins, mode);
                     print_str(&comp_msg);
                 } else if buffer == "interstellar" || buffer == "netmesh" {
                     print_str("=== [PLACEHOLDER] Network (no network stack) ===\n");
-                    let (chan, latency, nodes, bw) = get_interstellar_status();
+                    let (chan, latency, nodes, bw) = get_placeholder_net();
                     let net_msg = format!(" - Name: {}\n - Value: {} ns\n - Value: {}\n - Value: {}\n", chan, latency, nodes, bw);
                     print_str(&net_msg);
                 } else if buffer == "shield" {
                     print_str("=== [PLACEHOLDER] Shield (no security mechanism) ===\n");
-                    let (name, threat, attacks, sync) = trigger_shield_scan();
+                    let (name, threat, attacks, sync) = bump_placeholder_shield();
                     let s_msg = format!(" - Name: {}\n - Status: {}\n - Demo counter: {}\n - Flag: {}\n", name, threat, attacks, sync);
                     print_str(&s_msg);
                 } else if buffer == "scanshield" {
                     print_str("[PLACEHOLDER] No real scan is performed. Demo counter incremented.\n");
-                    let (_, threat, attacks, _) = trigger_shield_scan();
+                    let (_, threat, attacks, _) = bump_placeholder_shield();
                     let scan_msg = format!("[PLACEHOLDER] Status: {} | Demo counter: {}\n", threat, attacks);
                     print_str(&scan_msg);
                 } else if buffer == "ai" || buffer == "neural" {
                     print_str("=== [PLACEHOLDER] No AI model (display-only) ===\n");
-                    let (model, acc, inf_count, shield) = get_neural_status();
+                    let (model, acc, inf_count, shield) = get_placeholder_ai();
                     let ai_msg = format!(" - Name: {}\n - Value: {}%\n - Demo counter: {}\n - Text: {}\n", model, acc, inf_count, shield);
                     print_str(&ai_msg);
                 } else if buffer.starts_with("predict ") {
@@ -1537,7 +1537,7 @@ pub extern "C" fn kernel_main() -> ! {
                     if let Ok(num) = val_str.parse::<usize>() {
                         input_val = num;
                     }
-                    let prediction = run_neural_inference(input_val);
+                    let prediction = placeholder_formula(input_val);
                     let p_msg = format!("[PLACEHOLDER] Formula (x*7+42)%100: input {} -> {}\n", input_val, prediction);
                     print_str(&p_msg);
                 } else if buffer == "svc" {
@@ -1604,7 +1604,7 @@ pub extern "C" fn kernel_main() -> ! {
                         print_str(&audit_msg);
                     }
                 } else if buffer == "theme pearl" {
-                    set_system_theme("Quantum Pearl (Luminous White & Silver)");
+                    set_system_theme("Pearl (Luminous White & Silver)");
                     print_str("[Theme]: Stored pearl (no visual effect yet).\n");
                 } else if buffer == "theme obsidian" {
                     set_system_theme("Obsidian Secure (Deep Dark & Emerald)");
