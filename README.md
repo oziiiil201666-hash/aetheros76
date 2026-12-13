@@ -16,6 +16,7 @@ shell over the serial port.
 - Uptime from the ARM generic timer
 - MMU enabled (coarse identity map); reading unmapped memory raises a data abort (EC 0x25), tested by the mmutest command
 - Timer interrupts (GICv2 + ARM generic timer, ~100 Hz) with an interrupt-driven sleep command
+- Preemptive scheduling demo (schedtest): two user programs switched by the timer interrupt, with full register save/restore
 - Real EL0 user programs (runuser hello, badmem, badptr) with write/exit/uptime syscalls; kernel memory is not accessible from EL0 and syscall pointers are validated
 - Interactive serial shell (help, ping, sysinfo, svc, triggersvc, audit, clear)
 
@@ -33,7 +34,7 @@ no real scheduler, and memory isolation between programs does not exist yet.
 - [ ] Rename placeholder code to match reality
 - [x] MMU enabled with fault test (next: per-program page tables)
 - [x] Run a real program in EL0 (next: ELF loader, one address space per program)
-- [ ] Timer interrupts and real context switching
+- [x] Timer interrupts and real context switching (demo with two EL0 programs)
 - [ ] Vetted cryptography library instead of placeholders
 - [ ] Heap allocator that can free memory
 
