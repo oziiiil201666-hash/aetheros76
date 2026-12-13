@@ -15,6 +15,7 @@ shell over the serial port.
 - Simple bump allocator (never frees memory)
 - Uptime from the ARM generic timer
 - MMU enabled (coarse identity map); reading unmapped memory raises a data abort (EC 0x25), tested by the mmutest command
+- Real EL0 user programs (runuser hello, badmem, badptr) with write/exit/uptime syscalls; kernel memory is not accessible from EL0 and syscall pointers are validated
 - Interactive serial shell (help, ping, sysinfo, svc, triggersvc, audit, clear)
 
 ## Placeholders (display-only, not implemented)
@@ -24,13 +25,13 @@ counters: dimmem, intent, mutate, crypto, compositor, interstellar, shield,
 scanshield, ai, predict, apps, gui, sched, yield, netstatus, storage, theme.
 
 There is no real cryptography, no AI model, no network or storage driver,
-no real scheduler, no EL0 user program, and memory isolation between programs does not exist yet.
+no real scheduler, and memory isolation between programs does not exist yet.
 
 ## Roadmap
 
 - [ ] Rename placeholder code to match reality
 - [x] MMU enabled with fault test (next: per-program page tables)
-- [ ] Run a real program in EL0
+- [x] Run a real program in EL0 (next: ELF loader, one address space per program)
 - [ ] Timer interrupts and real context switching
 - [ ] Vetted cryptography library instead of placeholders
 - [ ] Heap allocator that can free memory
