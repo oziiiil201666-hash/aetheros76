@@ -31,7 +31,7 @@ no real scheduler, and memory isolation between programs does not exist yet.
 
 ## Roadmap
 
-- [ ] Rename placeholder code to match reality
+- [x] Rename placeholder code to match reality (shell command names are kept)
 - [x] MMU enabled with fault test (next: per-program page tables)
 - [x] Run a real program in EL0 (next: ELF loader, one address space per program)
 - [x] Timer interrupts and real context switching (demo with two EL0 programs)
